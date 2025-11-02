@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>مركز صحي ينبع / Yanbu Health Center</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { direction: rtl; text-align: center; color: #333; position: relative; min-height: 100vh; background: #f8f9fa; }
+        .background { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: url('assets/img/background.png') center/cover no-repeat; 
+            opacity: 0.1; z-index: -1; 
+        }
+        header { padding: 20px; } 
+        .logo { height: 80px; max-width: 100%; }
+        .container { max-width: 1000px; margin: 0 auto; padding: 20px; }
+        .services { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin: 30px 0; }
+        .service { 
+            background: #fff; padding: 20px; border-radius: 15px; width: 140px; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1); cursor: pointer; transition: 0.3s; 
+        }
+        .service:hover { transform: translateY(-5px); box-shadow: 0 8px 20px rgba(0,0,0,0.2); } 
+        .service-icon { 
+            width: 50px; height: 50px; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center;
+            background: #f1f3f5; border-radius: 50%; padding: 8px; 
+        }
+        .service-icon svg { width: 28px; height: 28px; }
+        .service:nth-child(1) .service-icon { background: #d4edda; }
+        .service:nth-child(2) .service-icon { background: #f8d7da; }
+        .service:nth-child(3) .service-icon { background: #fff3cd; }
+        .service:nth-child(4) .service-icon { background: #d1ecf1; }
+        .service p { margin: 8px 0 4px; font-weight: bold; font-size: 14px; }
+        .service small { display: block; color: #666; font-size: 11px; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; }
+        .modal-content { 
+            background: #fff; margin: 2% auto; padding: 20px; width: 90%; max-width: 600px; max-height: 90vh; 
+            border-radius: 15px; position: relative; overflow-y: auto; 
+        }
+        .close { position: absolute; top: 10px; left: 10px; font-size: 24px; cursor: pointer; }
+        form input, form textarea { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; }
+        form button { 
+            width: 100%; padding: 18px; margin: 20px 0 10px 0; border: none; border-radius: 12px; 
+            background: linear-gradient(45deg, #28a745, #20c997); color: white; font-size: 20px; font-weight: bold; 
+            cursor: pointer; transition: 0.3s; opacity: 0.6; display: none; 
+            position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); 
+        }
+        form button.show { opacity: 1; display: block; animation: slideUp 0.3s ease; }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        #centerSelect { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; background: white; }
+        #googleMapLink { display: none; background: #4285f4; color: white; padding: 10px; border-radius: 5px; text-decoration: none; margin: 10px 0; }
+        .rating { margin: 40px 0; text-align: center; }
+        .rating h3 { margin-bottom: 10px; }
+        .rating small { display: block; color: #007bff; font-weight: bold; margin-top: -10px; margin-bottom: 20px; }
+        .faces-container { 
+            display: flex; justify-content: center; gap: 15px; margin: 20px 0; flex-wrap: wrap; 
+        }
+        .face { 
+            width: 90px; height: 110px; border-radius: 20px; display: flex; align-items: center; justify-content: center; 
+            cursor: pointer; transition: all 0.3s ease; box-shadow: 0 6px 20px rgba(0,0,0,0.1); 
+            position: relative; overflow: hidden; 
+        }
+        .face::before { 
+            content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; 
+            background: linear-gradient(135deg, var(--color), rgba(255,255,255,0.2)); 
+            z-index: -1; 
+        }
+        .face:hover { transform: scale(1.1) rotate(5deg); box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        .face span { font-size: 40px; z-index: 1; position: relative; }
+        #submitRating { 
+            background: linear-gradient(45deg, #667eea, #764ba2); color: white; padding: 12px 30px; 
+            border: none; border-radius: 30px; font-size: 16px; margin-top: 25px; cursor: pointer; 
+            transition: all 0.3s ease; opacity: 0; transform: translateY(10px); display: none; 
+        }
+        #submitRating.show { opacity: 1; transform: translateY(0); display: inline-block; }
+        #toast { 
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%); 
+            background: linear-gradient(45deg, #28a745, #20c997); color: white; padding: 12px 20px; 
+            border-radius: 25px; font-size: 16px; z-index: 1001; opacity: 0; transition: all 0.3s ease; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: none; 
+        }
+        #toast.show { opacity: 1; display: block; transform: translateX(-50%) translateY(0); }
+        @media (max-width: 600px) { 
+            .service { width: 120px; } 
+            .modal-content { width: 95%; margin: 5% auto; max-height: 85vh; padding: 15px; } 
+            .faces-container { gap: 10px; } 
+            .face { width: 70px; height: 90px; } 
+            .face span { font-size: 32px; } 
+            #toast { font-size: 14px; padding: 10px 15px; top: 10px; width: 90%; } 
+        }
+        .face:nth-child(1) { --color: #ff6b6b; }
+        .face:nth-child(2) { --color: #ffa500; }
+        .face:nth-child(3) { --color: #ffd700; }
+        .face:nth-child(4) { --color: #90ee90; }
+        .face:nth-child(5) { --color: #00ced1; }
+    </style>
+</head>
+<body>
+    <!-- الخلفية / Background -->
+    <div class="background"></div>
+
+    <!-- الشعار العلوي / Top Logo -->
+    <header>
+        <img src="assets/img/logo.png" alt="شعار النطاق / Logo" class="logo" onerror="this.src='https://via.placeholder.com/200x80/007bff/ffffff?text=شعار+النطاق';" />
+    </header>
+
+    <div class="container">
+        <h1>اختر الخدمة / Choose Service</h1>
+        <div class="services">
+            <!-- حجز موعد / Appointment booking -->
+            <div class="service" onclick="openForm('حجز موعد في العيادات المتنقلة')">
+                <div class="service-icon">
+                    <svg fill="none" stroke="#28a745" stroke-width="2" viewBox="0 0 24 24"><path d="M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
+                </div>
+                <p>حجز موعد</p>
+                <small>Appointment booking</small>
+            </div>
+
+            <!-- استشارات طبية / Medical consultations -->
+            <div class="service" onclick="openForm('استشارات طبية')">
+                <div class="service-icon">
+                    <svg fill="none" stroke="#dc3545" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                </div>
+                <p>استشارات طبية</p>
+                <small>Medical consultations</small>
+            </div>
+
+            <!-- استشارات دوائية / Pharmaceutical consultations -->
+            <div class="service" onclick="openForm('استشارات دوائية')">
+                <div class="service-icon">
+                    <svg fill="none" stroke="#ffc107" stroke-width="2" viewBox="0 0 24 24"><path d="M19 21V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v16m14 0H5"></path><path d="M12 7h.01M12 11h.01M12 15h.01"></path></svg>
+                </div>
+                <p>استشارات دوائية</p>
+                <small>Pharmaceutical consultations</small>
+            </div>
+
+            <!-- خدمات إضافية / Other services -->
+            <div class="service" onclick="openForm('خدمات إضافية')">
+                <div class="service-icon">
+                    <svg fill="none" stroke="#17a2b8" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>
+                </div>
+                <p>خدمات إضافية</p>
+                <small>Other services</small>
+            </div>
+        </div>
+
+        <!-- نموذج الطلب / Request Form -->
+        <div id="requestForm" class="modal">
+            <div class="modal-content">
+                <span class="close" onclick="closeForm()">×</span>
+                <h2 id="serviceTitle">الخدمة المختارة / Selected Service</h2>
+                <form id="requestFormElement" action="submit_request.php" method="POST">
+                    <input type="hidden" name="service" id="serviceInput" />
+                    <input type="text" name="name" id="nameInput" placeholder="الاسم / Name" required onchange="checkForm()" />
+                    <input type="text" name="phone" id="phoneInput" placeholder="رقم الجوال / Mobile Number" required onchange="checkForm()" />
+                    <textarea name="request_text" id="requestTextInput" placeholder="اكتب طلبك هنا... / Write your request here..." required onchange="checkForm()"></textarea>
+
+                    <h3>اختر المركز / Choose Center</h3>
+                    <select id="centerSelect" onchange="document.getElementById('selectedCenter').value = this.value; checkForm();">
+                        <option value="">اختر المركز / Choose Center</option>
+                        <option value="مركز صحي الأميرة فهدة النباه">مركز صحي الأميرة فهدة النباه</option>
+                        <option value="مركز صحي الفقعلي">مركز صحي الفقعلي</option>
+                        <option value="مركز صحي الفرع">مركز صحي الفرع</option>
+                        <option value="مركز صحي البلينية - بدر">مركز صحي البلينية - بدر</option>
+                        <option value="مركز صحي تلعة نزا">مركز صحي تلعة نزا</option>
+                        <option value="مركز صحي عدان">مركز صحي عدان</option>
+                        <option value="مركز صحي المرامية">مركز صحي المرامية</option>
+                    </select>
+                    <input type="hidden" name="center" id="selectedCenter" />
+
+                    <button type="submit" id="submitBtn">إرسال الطلب / Send Request</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- رسالة التوست / Toast Message -->
+        <div id="toast"></div>
+
+        <!-- تقييم التجربة / Experience Rating -->
+        <div class="rating">
+            <h3>قيّم تجربتك / Rate Your Experience</h3>
+            <small>Share your feedback</small>
+            <div class="faces-container">
+                <div class="face" onclick="rate(1)"><span>😠</span></div>
+                <div class="face" onclick="rate(2)"><span>😞</span></div>
+                <div class="face" onclick="rate(3)"><span>😐</span></div>
+                <div class="face" onclick="rate(4)"><span>😊</span></div>
+                <div class="face" onclick="rate(5)"><span>😄</span></div>
+            </div>
+            <button id="submitRating" onclick="submitRating()">الإرسال / Submit</button>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        let map;
+        const centers = {
+            "مركز صحي الأميرة فهدة النباه": [24.0892, 38.0761],
+            "مركز صحي الفقعلي": [24.1000, 38.0600],
+            "مركز صحي الفرع": [24.0800, 38.0700],
+            "مركز صحي البلينية - بدر": [24.1100, 38.0500],
+            "مركز صحي تلعة نزا": [24.4113, 38.2511],
+            "مركز صحي عدان": [24.0950, 38.0650],
+            "مركز صحي المرامية": [24.0850, 38.0750]
+        };
+
+        let selectedRating = 0;
+
+        function openForm(service) {
+            document.getElementById("serviceTitle").innerText = service;
+            document.getElementById("serviceInput").value = service;
+            document.getElementById("selectedCenter").value = '';
+            document.getElementById("requestForm").style.display = "block";
+            document.getElementById("submitBtn").classList.remove("show");
+            checkForm();
+        }
+
+        function closeForm() {
+            document.getElementById("requestForm").style.display = "none";
+            document.getElementById("toast").classList.remove("show");
+        }
+
+        function checkForm() {
+            const name = document.getElementById("nameInput").value.trim();
+            const phone = document.getElementById("phoneInput").value.trim();
+            const requestText = document.getElementById("requestTextInput").value.trim();
+            const center = document.getElementById("selectedCenter").value.trim();
+            const submitBtn = document.getElementById("submitBtn");
+            if (name && phone && requestText && center) {
+                submitBtn.classList.add("show");
+            } else {
+                submitBtn.classList.remove("show");
+            }
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById("toast");
+            toast.innerHTML = "✅ " + message;
+            toast.classList.add("show");
+            setTimeout(() => toast.classList.remove("show"), 3000);
+        }
+
+        function rate(value) {
+            selectedRating = value;
+            document.getElementById('submitRating').classList.add('show');
+            document.querySelectorAll('.face').forEach((face, index) => {
+                if (index + 1 === value) {
+                    face.style.border = '3px solid #fff';
+                    face.style.boxShadow = '0 0 20px rgba(255,255,255,0.5)';
+                } else {
+                    face.style.border = 'none';
+                    face.style.boxShadow = '0 6px 20px rgba(0,0,0,0.1)';
+                }
+            });
+        }
+
+        function submitRating() {
+            if (selectedRating === 0) {
+                alert('يرجى اختيار تقييم أولاً!');
+                return;
+            }
+            fetch('submit_rating.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'rating=' + selectedRating
+            }).then(response => response.text())
+              .then(data => {
+                  alert('شكرًا لتقييمك! ' + data);
+                  selectedRating = 0;
+                  document.getElementById('submitRating').classList.remove('show');
+                  document.querySelectorAll('.face').forEach(face => {
+                      face.style.border = 'none';
+                      face.style.boxShadow = '0 6px 20px rgba(0,0,0,0.1)';
+                  });
+              }).catch(error => alert('خطأ في الإرسال: ' + error));
+        }
+    </script>
+</body>
+</html>
